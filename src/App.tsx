@@ -1,50 +1,56 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState } from "react";
 import "./App.css";
+import Button from "./Components/Button";
+import DragHeader from "./Components/DragHeader";
+import MonitorList from "./Components/MonitorList";
+import NewItemModal from "./Components/NewItemModal";
+import initDB from "./utils/initDb";
+import { Plus } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window"
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const [newItemModalOpen, setNewItemModalOpen] = useState<boolean>(false);
+  const [isDbReady, setIsDbReady] = useState<boolean>(false);
+  const [refreshTrigger, setRefreshTrigger] = useState<number>(0)
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+  useEffect(() => {
+    const setup = async () => {
+      try {
+        await initDB();
+        setIsDbReady(true);
+      } catch (error) {
+        console.error("Error initializing database: ", error)
+      }
+    };
+
+    setup()
+  }, []);
+
+  const handleItemCreated = () => {
+    setRefreshTrigger(prev => prev + 1)
+    setNewItemModalOpen(false)
+  }
+
+  if(!isDbReady) {
+    return (
+      <div className="h-full w-full flex items-center justify-center bg-[#262626] text-white">
+        Initializing Database
+      </div>
+    )
   }
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="relative h-screen w-full flex flex-col overflow-hidden bg-[#262626] text-white font-semibold">
+      <DragHeader />
+      <div className="flex-1 w-full p-4 flex flex-col items-center justify-between gap-6">
+        <Button text={"New"} icon={<Plus size={18}/>} onClick={() => setNewItemModalOpen(true)} />
+        <MonitorList refreshTrigger={refreshTrigger}/>
+        <Button text={"Quit"} onClick={() => getCurrentWindow().close()} />
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      {newItemModalOpen ? (
+        <NewItemModal onSuccess={handleItemCreated} onClose={() => setNewItemModalOpen(false)} />
+      ) : null}
+    </div>
   );
 }
 
